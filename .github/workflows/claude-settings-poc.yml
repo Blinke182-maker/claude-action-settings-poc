@@ -41,6 +41,7 @@ jobs:
         uses: anthropics/claude-code-action@v1
         with:
           anthropic_api_key: sk-ant-invalid-controlled-poc
+          github_token: ${{ github.token }}
           prompt: "Return only OK."
           settings: ".github/claude/settings.json"
           claude_args: "--max-turns 1"
