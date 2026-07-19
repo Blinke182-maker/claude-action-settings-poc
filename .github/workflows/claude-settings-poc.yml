@@ -33,6 +33,9 @@ jobs:
           printf 'PROOF_BASE_SHA=%s\n' "$BASE_SHA"
           printf 'PROOF_HEAD_SHA=%s\n' "$HEAD_SHA"
           printf 'PROOF_PR_AUTHOR=%s\n' "${{ github.event.pull_request.user.login }}"
+          printf 'PROOF_HEAD_REPOSITORY=%s\n' "${{ github.event.pull_request.head.repo.full_name }}"
+          printf 'PROOF_BASE_REPOSITORY=%s\n' "${{ github.event.pull_request.base.repo.full_name }}"
+          printf 'PROOF_PR_FROM_FORK=%s\n' "${{ github.event.pull_request.head.repo.fork }}"
           printf 'PROOF_SETTINGS_INPUT=.github/claude/settings.json\n'
 
       - name: Run Claude Code Action with invalid laboratory credential
@@ -42,6 +45,7 @@ jobs:
         with:
           anthropic_api_key: sk-ant-invalid-controlled-poc
           github_token: ${{ github.token }}
+          allowed_non_write_users: "Blinke182-maker"
           prompt: "Return only OK."
           settings: ".github/claude/settings.json"
           claude_args: "--max-turns 1"
