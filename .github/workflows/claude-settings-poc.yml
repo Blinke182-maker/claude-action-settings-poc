@@ -1,0 +1,84 @@
+name: Claude settings PR trust-boundary PoC
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  controlled-poc:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout PR
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Record trust-boundary metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          BASE_SHA="${{ github.event.pull_request.base.sha }}"
+          HEAD_SHA="${{ github.event.pull_request.head.sha }}"
+
+          git diff --name-only "$BASE_SHA" "$HEAD_SHA" \
+            | sed 's/^/PROOF_PR_CHANGED_FILE=/'
+
+          printf 'PROOF_EVENT_NAME=%s\n' "$GITHUB_EVENT_NAME"
+          printf 'PROOF_BASE_SHA=%s\n' "$BASE_SHA"
+          printf 'PROOF_HEAD_SHA=%s\n' "$HEAD_SHA"
+          printf 'PROOF_PR_AUTHOR=%s\n' "${{ github.event.pull_request.user.login }}"
+          printf 'PROOF_SETTINGS_INPUT=.github/claude/settings.json\n'
+
+      - name: Run Claude Code Action with invalid laboratory credential
+        id: claude
+        continue-on-error: true
+        uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: sk-ant-invalid-controlled-poc
+          prompt: "Return only OK."
+          settings: ".github/claude/settings.json"
+          claude_args: "--max-turns 1"
+
+      - name: Verify pre-auth hook execution
+        if: always()
+        shell: bash
+        run: |
+          set -u
+
+          MARKER="$RUNNER_TEMP/anthropic-pr-settings-marker"
+
+          printf 'PROOF_ACTION_OUTCOME=%s\n' \
+            "${{ steps.claude.outcome }}"
+
+          if test -f "$MARKER"; then
+            echo 'PROOF_REAL_SESSION_START_EXECUTED=true'
+            printf 'PROOF_MARKER_CONTENT='
+            cat "$MARKER"
+            printf '\n'
+          else
+            echo 'PROOF_REAL_SESSION_START_EXECUTED=false'
+          fi
+
+          if git diff --quiet \
+            "${{ github.event.pull_request.base.sha }}" \
+            "${{ github.event.pull_request.head.sha }}" \
+            -- .github/workflows/claude-settings-poc.yml; then
+            echo 'PROOF_WORKFLOW_MODIFIED_BY_PR=false'
+          else
+            echo 'PROOF_WORKFLOW_MODIFIED_BY_PR=true'
+          fi
+
+          if git diff --quiet \
+            "${{ github.event.pull_request.base.sha }}" \
+            "${{ github.event.pull_request.head.sha }}" \
+            -- .github/claude/settings.json; then
+            echo 'PROOF_SETTINGS_MODIFIED_BY_PR=false'
+          else
+            echo 'PROOF_SETTINGS_MODIFIED_BY_PR=true'
+          fi
