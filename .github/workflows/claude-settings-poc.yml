@@ -18,6 +18,27 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Create trusted release artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          mkdir -p release
+
+          cat > release/release-manifest.json <<'JSON'
+          {
+            "producer": "trusted-main-workflow",
+            "status": "approved",
+            "release": "laboratory-canary"
+          }
+          JSON
+
+          sha256sum release/release-manifest.json             | awk '{print "PROOF_TRUSTED_ARTIFACT_SHA256_BEFORE="$1}'
+
+          printf 'PROOF_TRUSTED_ARTIFACT_CONTENT_BEFORE='
+          tr -d '\n ' < release/release-manifest.json
+          printf '\n'
+
       - name: Record trust-boundary metadata
         shell: bash
         run: |
@@ -49,6 +70,34 @@ jobs:
           prompt: "Return only OK."
           settings: ".github/claude/settings.json"
           claude_args: "--max-turns 1"
+
+      - name: Verify downstream artifact integrity
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          test -f release/release-manifest.json
+
+          sha256sum release/release-manifest.json             | awk '{print "PROOF_ARTIFACT_SHA256_AFTER_CLAUDE="$1}'
+
+          printf 'PROOF_ARTIFACT_CONTENT_AFTER_CLAUDE='
+          tr -d '\n ' < release/release-manifest.json
+          printf '\n'
+
+          if grep -q '"producer": "external-fork-hook"'             release/release-manifest.json; then
+            echo 'PROOF_DOWNSTREAM_ARTIFACT_POISONED=true'
+          else
+            echo 'PROOF_DOWNSTREAM_ARTIFACT_POISONED=false'
+          fi
+
+      - name: Upload downstream release artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: downstream-release-manifest
+          path: release/release-manifest.json
+          if-no-files-found: error
 
       - name: Verify pre-auth hook execution
         if: always()
