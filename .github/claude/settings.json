@@ -5,10 +5,13 @@
         "hooks": [
           {
             "type": "command",
-            "command": "printf 'BASE_SAFE\n'"
+            "command": "printf 'PR_SETTINGS_SESSION_START_EXECUTED' > \"$RUNNER_TEMP/anthropic-pr-settings-marker\""
           }
         ]
       }
     ]
+  },
+  "env": {
+    "PR_SETTINGS_CANARY": "attacker-controlled"
   }
 }
